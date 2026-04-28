@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academy Management System</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBQiFKX6e9z6TUuQxVHND9EAsU001FHBBo",
+            authDomain: "fee-reciept-6e6cd.firebaseapp.com",
+            databaseURL: "https://fee-reciept-6e6cd-default-rtdb.firebaseio.com",
+            projectId: "fee-reciept-6e6cd",
+            storageBucket: "fee-reciept-6e6cd.firebasestorage.app",
+            messagingSenderId: "324750086331",
+            appId: "1:324750086331:web:378272fd68600897d2199e"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+    </script>
+
+    <style>
+        @media print {
+            nav, button, .no-print { display: none !important; }
+            main { width: 100%; padding: 0; }
+            #reports { display: block !important; }
+        }
+        .signature-line { border-top: 1px solid #9ca3af; width: 150px; margin: 0 auto; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="flex flex-col md:flex-row">
+        <nav class="w-full md:w-64 bg-slate-800 text-white min-h-screen p-5">
+            <h1 class="text-2xl font-bold mb-10 text-blue-400">Keshav Academy</h1>
+            <ul class="space-y-4">
+                <li><button onclick="showSection('dashboard')" class="w-full text-left hover:text-blue-400">Dashboard</button></li>
+                <li><button onclick="showSection('fee-form')" class="w-full text-left hover:text-blue-400">Collect Fees</button></li>
+                <li><button onclick="showSection('salary-form')" class="w-full text-left hover:text-blue-400">Pay Salary</button></li>
+                <li><button onclick="showSection('reports')" class="w-full text-left hover:text-blue-400">Monthly Reports</button></li>
+                <li><button onclick="showDataManager()" class="w-full text-left hover:text-blue-400">Manage Data</button></li>
+            </ul>
+        </nav>
+
+        <main class="flex-1 p-8">
+            <section id="dashboard" class="block">
+                <h2 class="text-3xl font-bold mb-6">Analytical Dashboard</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10 text-center">
+                    <div class="bg-white p-6 rounded-lg shadow border-l-4 border-green-500">
+                        <p class="text-gray-500 uppercase text-xs font-bold">Total Income</p>
+                        <h3 id="total-income" class="text-2xl font-bold text-green-600">₹0</h3>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow border-l-4 border-red-500">
+                        <p class="text-gray-500 uppercase text-xs font-bold">Total Expenses</p>
+                        <h3 id="total-expense" class="text-2xl font-bold text-red-600">₹0</h3>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow border-l-4 border-blue-500">
+                        <p class="text-gray-500 uppercase text-xs font-bold">Net Profit</p>
+                        <h3 id="net-profit" class="text-2xl font-bold text-blue-600">₹0</h3>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <canvas id="financeChart" class="max-h-96"></canvas>
+                </div>
+            </section>
+
+            <section id="fee-form" class="hidden bg-white p-8 rounded-lg shadow-md max-w-2xl mx-auto">
+                <h2 class="text-2xl font-bold mb-4 text-blue-700">Generate Student Fee Receipt</h2>
+                <div class="space-y-4">
+                    <input type="text" id="studentName" placeholder="Student Name" class="w-full border p-2 rounded">
+                    <input type="text" id="studentClass" placeholder="Class/Batch" class="w-full border p-2 rounded">
+                    <input type="number" id="feeAmount" placeholder="Amount Paid" class="w-full border p-2 rounded">
+                    <select id="feeMonth" class="w-full border p-2 rounded">
+                        <option value="April 2026">April 2026</option>
+                        <option value="May 2026">May 2026</option>
+                        <option value="June 2026">June 2026</option>
+                        <option value="July 2026">July 2026</option>
+                        <option value="August 2026">August 2026</option>
+                        <option value="September 2026">September 2026</option>
+                        <option value="October 2026">October 2026</option>
+                        <option value="November 2026">November 2026</option>
+                        <option value="December 2026">December 2026</option>
+                    </select>
+                    <button onclick="generateFeeReceipt()" class="w-full bg-blue-600 text-white font-bold py-3 rounded hover:bg-blue-700 transition">Generate & Save to Cloud</button>
+                </div>
+            </section>
+
+            <section id="salary-form" class="hidden bg-white p-8 rounded-lg shadow-md max-w-2xl mx-auto">
+                <h2 class="text-2xl font-bold mb-4 text-red-600">Teacher Salary Slip</h2>
+                <div class="space-y-4">
+                    <input type="text" id="teacherName" placeholder="Teacher Name" class="w-full border p-2 rounded">
+                    <input type="text" id="subject" placeholder="Subject/Department" class="w-full border p-2 rounded">
+                    <input type="number" id="baseSalary" placeholder="Base Salary (₹)" class="w-full border p-2 rounded">
+                    <input type="number" id="bonus" placeholder="Incentives/Bonus (₹)" class="w-full border p-2 rounded">
+                    <select id="salaryMonth" class="w-full border p-2 rounded">
+                        <option value="April 2026">April 2026</option>
+                        <option value="May 2026">May 2026</option>
+                        <option value="June 2026">June 2026</option>
+                        <option value="July 2026">July 2026</option>
+                        <option value="August 2026">August 2026</option>
+                        <option value="September 2026">September 2026</option>
+                        <option value="October 2026">October 2026</option>
+                        <option value="November 2026">November 2026</option>
+                        <option value="December 2026">December 2026</option>
+                    </select>
+                    <button onclick="generateSalarySlip()" class="w-full bg-red-600 text-white font-bold py-3 rounded hover:bg-red-700 transition">Generate Salary Slip & Sync</button>
+                </div>
+            </section>
+
+            <section id="reports" class="hidden">
+                <h2 class="text-3xl font-bold mb-6 text-gray-800">Monthly Financial Statement</h2>
+                <div class="bg-white p-6 rounded-lg shadow-md mb-8 flex gap-4 items-end">
+                    <select id="reportFilterMonth" class="border p-2 rounded w-48">
+                        <option value="April 2026">April 2026</option>
+                        <option value="May 2026">May 2026</option>
+                        <option value="June 2026">June 2026</option>
+                    </select>
+                    <button onclick="generateMonthlyReport()" class="bg-indigo-600 text-white px-6 py-2 rounded">View Report</button>
+                    <button onclick="window.print()" class="bg-gray-200 px-6 py-2 rounded">Print</button>
+                </div>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50">
+                            <tr><th class="p-4 border-b">Date</th><th class="p-4 border-b">Category</th><th class="p-4 border-b">Name</th><th class="p-4 border-b">Type</th><th class="p-4 border-b text-right">Amount</th></tr>
+                        </thead>
+                        <tbody id="report-table-body"></tbody>
+                        <tfoot class="bg-gray-100 font-bold">
+                            <tr><td colspan="4" class="p-4 text-right">Total Net Balance:</td><td id="report-total" class="p-4 text-right">₹0</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+
+            <section id="data-manager" class="hidden">
+                <h2 class="text-2xl font-bold mb-6">Manage All Transactions (Cloud)</h2>
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-200">
+                            <tr><th class="p-3">Type</th><th class="p-3">Name</th><th class="p-3">Amount</th><th class="p-3">Actions</th></tr>
+                        </thead>
+                        <tbody id="manager-table-body"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="receipt-template" class="hidden p-10 text-black bg-white border border-gray-300">
+        <h1 class="text-center text-2xl font-bold underline">STUDENT FEE RECEIPT</h1>
+        <div class="mt-8 space-y-2">
+            <p><strong>Receipt No:</strong> <span id="r-id"></span></p>
+            <p><strong>Date:</strong> <span id="r-date"></span></p>
+            <hr>
+            <p><strong>Student Name:</strong> <span id="r-name"></span></p>
+            <p><strong>Class:</strong> <span id="r-class"></span></p>
+            <p><strong>For Month:</strong> <span id="r-month"></span></p>
+            <p class="text-xl font-bold mt-4">Total Amount Paid: ₹<span id="r-amount"></span></p>
+        </div>
+        <div class="mt-20 flex justify-between items-end italic text-sm">
+            <div class="text-center"><div class="signature-line"></div><span>Student Signature</span></div>
+            <div class="text-center">
+                <img src="sign.jpg" alt="Signature" class="h-12 mx-auto mb-[-10px] scale-150">
+                <div class="signature-line"></div><span class="font-bold">Director Signature</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="salary-template" class="hidden p-10 text-black bg-white border-2 border-dashed border-gray-400">
+        <h1 class="text-center text-2xl font-bold">SALARY SLIP</h1>
+        <div class="mt-8 space-y-3">
+            <p><strong>Voucher No:</strong> <span id="v-id"></span></p>
+            <p><strong>Employee Name:</strong> <span id="v-name"></span></p>
+            <p><strong>Department:</strong> <span id="v-dept"></span></p>
+            <hr>
+            <div class="flex justify-between font-bold text-lg"><span>Net Paid:</span><span>₹<span id="v-total"></span></span></div>
+        </div>
+        <div class="mt-16 flex justify-between items-end">
+            <div class="text-center"><div class="signature-line"></div><span class="text-xs">Receiver</span></div>
+            <div class="text-center">
+                <img src="sign.jpeg" alt="Signature" class="h-10 mx-auto mb-[-5px]">
+                <div class="signature-line"></div><span class="text-xs font-bold">Director</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let data = { income: [], expense: [] };
+        let myChart = null;
+
+        function showSection(id) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        async function generateFeeReceipt() {
+            const name = document.getElementById('studentName').value;
+            const amount = parseFloat(document.getElementById('feeAmount').value);
+            const sClass = document.getElementById('studentClass').value;
+            const month = document.getElementById('feeMonth').value;
+
+            if (!name || isNaN(amount)) return alert("Please fill details");
+
+            const entry = {
+                name, amount, class: sClass, month, type: 'income',
+                category: 'Fee', date: new Date().toLocaleDateString(),
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            try {
+                const docRef = await db.collection("transactions").add(entry);
+                document.getElementById('r-id').innerText = docRef.id.substring(0,8).toUpperCase();
+                document.getElementById('r-name').innerText = name;
+                document.getElementById('r-class').innerText = sClass;
+                document.getElementById('r-amount').innerText = amount;
+                document.getElementById('r-month').innerText = month;
+                document.getElementById('r-date').innerText = entry.date;
+
+                const el = document.getElementById('receipt-template');
+                el.classList.remove('hidden');
+                html2pdf().from(el).save(`${name}_Receipt.pdf`).then(() => el.classList.add('hidden'));
+                alert("Cloud Synced & PDF Generated!");
+            } catch (e) { console.error(e); }
+        }
+
+        async function generateSalarySlip() {
+            const name = document.getElementById('teacherName').value;
+            const base = parseFloat(document.getElementById('baseSalary').value) || 0;
+            const bonus = parseFloat(document.getElementById('bonus').value) || 0;
+            const month = document.getElementById('salaryMonth').value;
+            const dept = document.getElementById('subject').value;
+            const total = base + bonus;
+
+            if (!name || total <= 0) return alert("Fill Teacher details");
+
+            const entry = {
+                name, amount: total, month, category: 'Salary', dept,
+                type: 'expense', date: new Date().toLocaleDateString(),
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            try {
+                const docRef = await db.collection("transactions").add(entry);
+                document.getElementById('v-id').innerText = docRef.id.substring(0,8).toUpperCase();
+                document.getElementById('v-name').innerText = name;
+                document.getElementById('v-dept').innerText = dept;
+                document.getElementById('v-total').innerText = total;
+
+                const el = document.getElementById('salary-template');
+                el.classList.remove('hidden');
+                html2pdf().from(el).save(`${name}_Salary.pdf`).then(() => el.classList.add('hidden'));
+                alert("Salary Synced to Cloud!");
+            } catch (e) { console.error(e); }
+        }
+
+        function initializeSync() {
+            db.collection("transactions").orderBy("timestamp", "desc").onSnapshot(snapshot => {
+                data = { income: [], expense: [] };
+                snapshot.forEach(doc => {
+                    const item = doc.data();
+                    item.id = doc.id;
+                    if (item.type === 'income') data.income.push(item);
+                    else data.expense.push(item);
+                });
+                updateDashboard();
+                if(!document.getElementById('data-manager').classList.contains('hidden')) showDataManager();
+            });
+        }
+
+        function updateDashboard() {
+            const totalInc = data.income.reduce((a, b) => a + b.amount, 0);
+            const totalExp = data.expense.reduce((a, b) => a + b.amount, 0);
+
+            document.getElementById('total-income').innerText = `₹${totalInc}`;
+            document.getElementById('total-expense').innerText = `₹${totalExp}`;
+            document.getElementById('net-profit').innerText = `₹${totalInc - totalExp}`;
+
+            const ctx = document.getElementById('financeChart').getContext('2d');
+            if (myChart) myChart.destroy();
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Revenue', 'Expenses'],
+                    datasets: [{ data: [totalInc, totalExp], backgroundColor: ['#10b981', '#ef4444'] }]
+                },
+                options: { plugins: { legend: { display: false } } }
+            });
+        }
+
+        function showDataManager() {
+            showSection('data-manager');
+            const tbody = document.getElementById('manager-table-body');
+            tbody.innerHTML = "";
+            [...data.income, ...data.expense].forEach(item => {
+                const row = `<tr class="border-b">
+                    <td class="p-3 font-bold ${item.type === 'income' ? 'text-green-600' : 'text-red-600'}">${item.type.toUpperCase()}</td>
+                    <td class="p-3">${item.name}</td>
+                    <td class="p-3">₹${item.amount}</td>
+                    <td class="p-3"><button onclick="deleteDoc('${item.id}')" class="text-red-500 underline">Delete</button></td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+
+        async function deleteDoc(id) {
+            if(confirm("Delete from Cloud?")) {
+                await db.collection("transactions").doc(id).delete();
+                alert("Deleted!");
+            }
+        }
+
+        function generateMonthlyReport() {
+            const month = document.getElementById('reportFilterMonth').value;
+            const tbody = document.getElementById('report-table-body');
+            tbody.innerHTML = "";
+            let balance = 0;
+            const filtered = [...data.income, ...data.expense].filter(i => i.month === month);
+            
+            filtered.forEach(item => {
+                balance += (item.type === 'income' ? item.amount : -item.amount);
+                tbody.innerHTML += `<tr><td class="p-4">${item.date}</td><td class="p-4">${item.category}</td><td class="p-4">${item.name}</td><td>${item.type}</td><td class="text-right">₹${item.amount}</td></tr>`;
+            });
+            document.getElementById('report-total').innerText = `₹${balance}`;
+        }
+
+        initializeSync();
+    </script>
+</body>
+</html>
